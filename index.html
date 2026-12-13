@@ -4584,7 +4584,7 @@ ensureBaitoSave(); updateBaitoButton();
 // リンクはここだけ直せば、全部に反映される
 const GAME_TITLE = TT('エハブミ面子勝負＋かるた～menko+karuta～');
 const GAME_VERSION = '2026-12-13';   // 配布する時の版＝制作日（直して配り直す時に日付を変える）
-const GAME_VER_NO = '1.2';           // バージョン番号（配り直す時に上げる）。1.0＝2026-12-10、1.1＝2026-12-12、1.2＝2026-12-13
+const GAME_VER_NO = '1.3';           // バージョン番号（配り直す時に上げる）。1.0＝2026-12-10、1.1＝2026-12-12、1.2・1.3＝2026-12-13（1.3はXでつぶやく文に公開ページのURL）
 const GAME_START = '2026-12-10';     // 制作を始めた日（変えない）
 document.getElementById('tVer').textContent = TT`Ver.${GAME_VER_NO}　制作日 ${GAME_VERSION}　制作開始 ${GAME_START}` + (STORE.noSave ? TT('　※この開き方では記録が保存されません') : '');
 const LINKS = [
@@ -4592,7 +4592,8 @@ const LINKS = [
   { ic: '▶', name: TT('YouTube チャンネル「町忍侍べるじゃマン（berujaman）」'), sub: TT('動画集・ゆっくり解説など'), url: 'https://www.youtube.com/channel/UCc6KCzGG85qUv-LgmXCR8sg' },
   { ic: '𝕏', name: TT('X（旧Twitter）＠berujaman'), sub: TT('べるじゃマンのアカウント'), url: 'https://x.com/berujaman' },
 ];
-const SHARE_TEXT = TT`『${GAME_TITLE}』で遊んでいます！ #エハブミ面子勝負 #完全空気エハブミさん`;
+const GAME_URL = 'https://berujaman.github.io/ehabumi-menko/';   // 公開ページ（GitHub Pages。2026-12-13 公開）
+const SHARE_TEXT = TT`『${GAME_TITLE}』で遊んでいます！ ${GAME_URL} #エハブミ面子勝負 #完全空気エハブミさん`;
 const shareUrl = text => 'https://x.com/intent/post?text=' + encodeURIComponent(text);
 const titleEl = document.getElementById('title');
 document.getElementById('titleBg').style.backgroundImage = `url(${HOME_BG})`;
