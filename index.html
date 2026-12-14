@@ -292,9 +292,15 @@ body.attitle #bar{display:none}
 .tBtns button:hover,.tPaper .tBack:hover{background:#5a3416;border-color:#fff3c4}
 .tBtns #tStart{font-size:calc(24px * var(--tz));background:#8a2a1a;border-color:#ffd77a}
 .tFoot{position:absolute;bottom:8px;left:0;right:0;color:#c9ad7a;font-size:calc(13px * var(--tz))}
+#tNote{display:none;max-width:min(92vw,520px);margin:2px auto 0;color:#f3dfb0;font-size:calc(12px * var(--tz));line-height:1.5}
+#tNote.warn{color:#ffb4a4;font-weight:bold}
 #tPage{position:absolute;inset:0;display:none;background:rgba(15,9,4,.72);overflow:auto;padding:16px 10px 30px}
 #tPage.show{display:block}
 #tPage hr.hSep{border:0;border-top:2px solid #a8412a;margin:22px 0 4px;opacity:.7}
+#tPage .hQuick{text-align:center;margin:18px 0 4px}
+#tPage .hQuick button{font-family:serif;font-size:calc(19px * var(--tz));padding:9px 26px;background:#a8412a;border:3px solid #d9b45a;color:#fff3d6;border-radius:12px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#tPage .hQuick button:hover{background:#c0502f}
+#tPage .hQuick small{display:block;margin-top:5px;color:#7a5a3a}
 #tPage .hSepCap{text-align:center;color:#8a3a1e;font-weight:bold;letter-spacing:.15em;margin:0 0 6px}
 .tPaper{max-width:44em;margin:0 auto;background:#f4ead6;color:#2b2118;border-radius:10px;padding:18px 22px 22px;box-shadow:0 6px 24px rgba(0,0,0,.6);line-height:1.8;font-size:calc(16px * var(--tz));text-align:left}
 .tPaper h2{margin:0 0 8px;font-size:calc(24px * var(--tz));color:#6b2a12;text-align:center;border-bottom:2px solid #c9a36a;padding-bottom:6px}
@@ -395,6 +401,16 @@ body.portrait #info{display:none !important}
 #karuta .kMsg.cpu{background:rgba(40,24,10,.92);color:#ffe7a8;border:2px solid var(--gold)}
 @keyframes kMsg{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
 #karuta .kHint{text-align:center;font-size:calc(12.5px * var(--tz));padding:0 10px 7px;color:#e8dcc0}
+#karuta .kIntro{position:absolute;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;background:rgba(10,6,2,.62);cursor:pointer;animation:picIn .3s ease-out}
+#karuta .kIntro .box{width:min(400px,90%);background:radial-gradient(ellipse at 50% 0%,#4a2f16,#1c120a);border:3px solid var(--gold);border-radius:14px;padding:14px 18px 12px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#karuta .kIntro .kiHead{color:var(--gold);font-weight:bold;letter-spacing:.2em;margin-bottom:6px}
+#karuta .kIntro table{margin:10px auto 6px;border-collapse:collapse;font-size:calc(14px * var(--tz))}
+#karuta .kIntro th{color:#d8b878;font-weight:normal;text-align:right;padding:2px 10px 2px 0}
+#karuta .kIntro td{text-align:left;padding:2px 0;font-weight:bold}
+#karuta .kIntro p{font-size:calc(12px * var(--tz));color:#e8d8b8;margin:6px 0 10px}
+#karuta .kIntro .kiGo{font-size:calc(16px * var(--tz));padding:6px 22px;background:#a8412a;color:#fff3d6;border:2px solid var(--gold);border-radius:10px;cursor:pointer}
+#karuta .kIntro .kiBar{height:4px;margin-top:10px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+#karuta .kIntro .kiBar i{display:block;height:100%;width:100%;background:var(--gold)}
 #karuta .kResult{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(10,6,2,.6)}
 #karuta .kResult.show{display:flex}
 #karuta .kResult .box{max-width:min(440px,90%);background:radial-gradient(ellipse at 50% 0%,#4a2f16,#1c120a);border:3px solid var(--gold);border-radius:14px;padding:16px 20px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)}
@@ -1234,8 +1250,13 @@ function freshSave(){
   const stock = []; for (let i = 0; i < 7; i++) stock.push(genMenko());
   return { wallet: 0, stock, regular: stock.slice(0, 5).map(m => m.id), current: 0, retired: [], lost: [], record: { win: 0, lose: 0, draw: 0 }, serialV: 2, hall: [], moneyV: 2, rareArtV: 1 };
 }
+// 記録の控え（2026-12-14）：読めなかった記録と、版が変わる前の記録を、別の名前で1つずつ残す（中身は { date, ver, raw }）
+const BROKEN_KEY = SAVE_KEY + '_broken', PREV_KEY = SAVE_KEY + '_prev';
+let loadRaw = null, loadBroken = false;   // 読み込んだ時の記録の文字列／読めなかったか
+function keepCopy(key, raw, ver){ try { STORE.setItem(key, JSON.stringify({ date: new Date().toISOString(), ver: ver || '', raw })); } catch (_) {} }
 function loadSave(){
-  try { const s = JSON.parse(STORE.getItem(SAVE_KEY)); if (s && s.stock){ s.lost = s.lost || []; s.hall = s.hall || [];
+  try { loadRaw = STORE.getItem(SAVE_KEY); } catch (_) {}
+  try { const s = JSON.parse(loadRaw); if (s && s.stock){ s.lost = s.lost || []; s.hall = s.hall || [];
     if (s.moneyV !== 2){ s.wallet = (s.wallet || 0) * 100; s.moneyV = 2; }   // 昔の値段の記録は100倍にする
     // 古い4桁の製造番号は、新しい書き方に直す
     // 製造番号の決まりが変わった時は、入手のしかたに合わせて付け直す
@@ -1245,6 +1266,8 @@ function loadSave(){
       s.stock = s.stock.filter(m => m.shape !== 'square'); s.regular = s.regular.map(id => sqOld.some(m => m.id === id) ? null : id); }
     if (s.serialV !== 2){ [...s.stock, ...(s.retired || []), ...s.lost].forEach(m => { m.serial = makeSerial(serialKind(m)); }); s.serialV = 2; }
     return s; } } catch (_) {}
+  // 記録があるのに読めなかった時（壊れた・直しの途中で失敗した）：新しい記録で始めるが、元の記録は消さずに控えに残す
+  if (loadRaw && loadRaw !== 'null'){ keepCopy(BROKEN_KEY, loadRaw); loadBroken = true; }
   return freshSave();
 }
 function writeSave(){ try { STORE.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {} }
@@ -4052,11 +4075,34 @@ function openKaruta(){
   karEl.querySelector('.kHomeB').onclick = () => { closeKaruta(); showHome(); };
   field.addEventListener('pointerdown', kDown); field.addEventListener('pointermove', kMove);
   field.addEventListener('pointerup', kUp); field.addEventListener('pointercancel', () => { if (!kar) return; kar.ptr = null; const h = kar.hands && kar.hands.me; if (h && h.mode === 'follow'){ h.mode = 'back'; h.from = { x: h.x, y: h.y }; h.t0 = performance.now(); } });
-  kVoiceLabel(); kSay(null, 'normal', pick(KARUTA_GREET)); kUpd();
+  const greet = pick(KARUTA_GREET);
+  kVoiceLabel(); kSay(null, 'normal', greet); kUpd();
   requestAnimationFrame(() => kLayout(true));
-  kar.tick = setInterval(kTick, 50);
-  kar.last = performance.now(); kar.raf = requestAnimationFrame(kStep);
-  kLater(1800, kNext);
+  kar.last = performance.now(); kar.raf = requestAnimationFrame(kStep);   // 札と手の動き（紹介の間も動かす）
+  kIntro(opp, greet);
+}
+// 勝負の前に、相手の情報を約3秒見せる（押すとすぐ始まる）。それから札を読み始める
+const KARUTA_INTRO_MS = 3000;
+function kIntro(opp, greet){
+  const sp = KARUTA_SPEED[opp.id] || (opp.kind === 'char' ? 0.8 : 1);
+  const speed = sp <= 0.9 ? TT('とても速い') : sp < 1 ? TT('速い') : sp <= 1.02 ? TT('ふつう') : sp <= 1.1 ? TT('少しゆっくり') : TT('ゆっくり');
+  const r = oppRec(opp.id).karuta, all = save.karuta || { win: 0, lose: 0, draw: 0 };
+  const el = document.createElement('div'); el.className = 'kIntro';
+  el.innerHTML = TT`<div class="box"><div class="kiHead">かるた勝負の相手</div>${oppCardHTML(opp, 'normal', greet)}
+    <table><tr><th>手の速さ</th><td>${speed}</td></tr><tr><th>この相手とのかるた</th><td>${r[0] + r[1] + r[2] ? TT`${r[0]}勝${r[1]}敗${r[2]}分` : TT('初めて')}</td></tr><tr><th>かるたの通算</th><td>${all.win}勝${all.lose}敗${all.draw}分</td></tr></table>
+    <p>場の札 ${KARUTA_ON_TABLE}枚。読まれた札を先に取った方の札。勝つと、取った札の中から2枚もらえる</p>
+    <button class="kiGo">すぐ始める</button><div class="kiBar"><i></i></div></div>`;
+  karEl.appendChild(el);
+  const bar = el.querySelector('.kiBar i');
+  requestAnimationFrame(() => { bar.style.transition = `width ${KARUTA_INTRO_MS}ms linear`; bar.style.width = '0%'; });
+  let done = false;
+  const go = () => {
+    if (done || !kar) return; done = true; el.remove();
+    kar.tick = setInterval(kTick, 50);
+    kLater(1800, kNext);
+  };
+  el.onclick = go;
+  kLater(KARUTA_INTRO_MS, go);
 }
 function closeKaruta(){
   if (!kar) return;
@@ -4646,8 +4692,13 @@ ensureBaitoSave(); if (rareArtFix()) writeSave(); updateBaitoButton();
 // リンクはここだけ直せば、全部に反映される
 const GAME_TITLE = TT('エハブミ面子勝負＋かるた～menko+karuta～');
 const GAME_VERSION = '2026-12-14';   // 配布する時の版＝制作日（直して配り直す時に日付を変える）
-const GAME_VER_NO = '1.4';           // バージョン番号（配り直す時に上げる）。1.0＝2026-12-10、1.1＝2026-12-12、1.2・1.3＝2026-12-13（1.3はXでつぶやく文に公開ページのURL）、1.4＝2026-12-14（希少な丸メンコに絵・札のあいうえお順・四角の相手の調整とボス・かるたの札46枚）
+const GAME_VER_NO = '1.41';           // バージョン番号（配り直す時に上げる）。1.0＝2026-12-10、1.1＝2026-12-12、1.2・1.3＝2026-12-13（1.3はXでつぶやく文に公開ページのURL）、1.4＝2026-12-14（希少な丸メンコに絵・札のあいうえお順・四角の相手の調整とボス・かるたの札46枚）、1.41＝2026-12-14（記録の控え：読めなかった記録・前の版の記録を残す、消されにくくする、控えのすすめ／最初の遊び方に「とりあえず始める」／かるたの前の相手紹介）。これからは小刻みに 1.42・1.43…と上げる
 const GAME_START = '2026-12-10';     // 制作を始めた日（変えない）
+// 版が変わって初めて開いた時：前の版で保存していた記録を、そのまま控えに残す（直しで何かあっても戻せるように）
+if (save.verNo !== GAME_VER_NO){
+  if (loadRaw && !loadBroken) keepCopy(PREV_KEY, loadRaw, save.verNo || TT('1.4以前'));
+  save.verNo = GAME_VER_NO; if (loadRaw) writeSave();
+}
 document.getElementById('tVer').textContent = TT`Ver.${GAME_VER_NO}　制作日 ${GAME_VERSION}　制作開始 ${GAME_START}` + (STORE.noSave ? TT('　※この開き方では記録が保存されません') : '');
 const LINKS = [
   { ic: '🎵', name: TT('YouTube 歌リスト「べるじゃマンが作った曲等」'), sub: TT('完全空気エハブミさんの歌など'), url: 'https://www.youtube.com/playlist?list=PLaR7Ws9BldGE' },
@@ -4683,6 +4734,7 @@ const HOWTO = TT`
 <li><b>画像帳</b>（掛け軸）：集めた絵柄を見る。全部集めると……。</li>
 <li><b>合成</b>（座布団）：メンコ3枚を合わせて、新しいメンコ（合体品）を1枚作る。素材にできるのは、引退したメンコ・殿堂入りの合体品と、★★以上のメンコ（★はスキル・重さ・持ちのよさから決まる強さの目安）。合体品も素材にできるので、合体品どうしを合わせると家系図が何代も続く。</li>
 <li><b>家系図・自慢する</b>：合体品の「家系図を見る」で、ご先祖をたどれる。「自慢する」で、家系図入りの画像を作ってSNSに載せられる。</li></ul>
+<div class="hQuick"><button id="hQuick">とりあえず始める</button><small>操作のしかたは、あとからタイトルの「遊び方」でも見られます</small></div>
 <hr class="hSep"><p class="hSepCap">― 操作のしかた ―</p>
 <h3>平らに叩く（風）</h3>
 <ul><li>① 台の上の、叩く場所を押して決める（押したまま動かすと調整、離すと決定）。</li>
@@ -4728,7 +4780,7 @@ const HOWTO = TT`
 <ul><li>丸メンコの3本勝負。ボスはそれぞれ、イカサマのような台で勝負してくる（相手のメンコが動く・でこぼこで自分のメンコだけ傾く・強い風・理不尽なこと）。</li>
 <li>ボスに初めて勝つと、空き地に新しい台が加わる（真ん中が回る台・外側が回る台・エアホッケーみたいな台）。まだ勝っていないボスとは、そのボスの台で勝負する。勝ったボスとは、勝ったボスの台から選んで勝負できる。</li>
 <li>エハブミオウガの理不尽は、特殊なメンコを集めると封じられるかもしれない。勝つとゲームクリア。空き地にすべての台が出るようになり、ボス戦でもすべての台を選べる。</li></ul>
-<p>遊んだ記録は、このブラウザに自動で保存されます。</p>`;
+<p>遊んだ記録は、このブラウザに自動で保存されます。時々、タイトル画面の「記録の控え・引っ越し」でファイルに書き出して控えを取ってください（iPhone・iPad の Safari は、しばらく開かないと記録を消すことがあります。ホーム画面に追加して遊ぶのがおすすめです）。</p>`;
 function linksHTML(){
   const a = l => `<a href="${l.url}" target="_blank" rel="noopener noreferrer"><span class="ic">${l.ic}</span><span>${l.name}<small>${l.sub}</small></span></a>`;
   return TT`<p>『完全空気エハブミさん』の歌や動画は、YouTubeで公開しています。</p><div class="tLinks">${LINKS.map(a).join('')}
@@ -4751,7 +4803,40 @@ function dataPageHTML(){
 <p>書き出したファイルを選ぶと、そのファイルの記録に入れ替わります。<b>今のこのブラウザの記録は上書きされます</b>（必要なら先に書き出してください）。</p>
 <div class="tLinks"><a href="#" id="dImport"><span class="ic">⬆</span><span>ファイルから記録を読み込む<small>読み込む前に、中身を確かめる画面が出ます</small></span></a></div>
 <input type="file" id="dFile" accept=".json,application/json" style="display:none">
-<p id="dMsg" style="color:#8a2a1a;font-weight:bold"></p>`;
+<p id="dMsg" style="color:#8a2a1a;font-weight:bold"></p>
+<h3>記録が消えないように</h3>
+<p>最後に書き出した日：<b>${save.lastExport ? TT`${save.lastExport.slice(0, 10)}（${daysSince(save.lastExport)}日前）` : TT('まだ書き出していません')}</b></p>
+<p>iPhone・iPad の Safari は、このページを7日ほど開かないと、記録を消してしまうことがあります。ホーム画面に追加して遊ぶか、時々「記録をファイルに書き出す」で控えを取ってください。ブラウザの閲覧履歴やサイトのデータを消した時も、記録は消えます。</p>
+${spareHTML()}`;
+}
+// もしもの時の控え（読めなかった記録・前の版の記録）。あれば、書き出しと戻すボタンを出す
+const daysSince = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+function readCopy(key){ try { const c = JSON.parse(STORE.getItem(key)); return c && c.raw ? c : null; } catch (_) { return null; } }
+function spareHTML(){
+  const b = readCopy(BROKEN_KEY), pv = readCopy(PREV_KEY);
+  if (!b && !pv) return '';
+  let h = TT('<h3>もしもの時の控え</h3><p>このブラウザの中に、自動で残した記録の控えがあります。今の記録がおかしい時に使ってください。</p><div class="tLinks">');
+  if (b) h += TT`<a href="#" data-spare="broken"><span class="ic">⚠</span><span>読み込めなかった記録を書き出す<small>${b.date.slice(0, 10)} に読み込めなかった記録。ファイルにして残せます</small></span></a>`;
+  if (pv) h += TT`<a href="#" data-spare="prev"><span class="ic">⬇</span><span>前の版（Ver.${pv.ver}）の記録を書き出す<small>${pv.date.slice(0, 10)} に版が変わる前の記録</small></span></a>
+<a href="#" data-spare="restore"><span class="ic">↩</span><span>前の版（Ver.${pv.ver}）の記録に戻す<small>今の記録は上書きされます（2回押すと戻します）</small></span></a>`;
+  return h + '</div>';
+}
+// 控えを、書き出したファイルと同じ形で保存する（中身が読めない時は、そのままの文字で保存する）
+function exportCopy(c, name){
+  let body; try { body = JSON.stringify({ game: 'ehabumi-menko', format: 1, version: c.ver, saved: c.date, save: JSON.parse(c.raw) }, null, 1); } catch (_) { body = c.raw; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function onSpare(kind, el){
+  const msg = document.getElementById('dMsg');
+  if (kind === 'broken'){ exportCopy(readCopy(BROKEN_KEY), TT('エハブミ面子勝負_読めなかった記録.json')); msg.textContent = TT('書き出しました（ブラウザの「ダウンロード」に保存されます）'); return; }
+  const pv = readCopy(PREV_KEY);
+  if (kind === 'prev'){ exportCopy(pv, TT`エハブミ面子勝負_記録_Ver${pv.ver}.json`); msg.textContent = TT('書き出しました（ブラウザの「ダウンロード」に保存されます）'); return; }
+  // 戻す：確かめの窓は使わず、2回押しで戻す
+  if (!el.dataset.armed){ el.dataset.armed = '1'; msg.textContent = TT('もう一度押すと、前の版の記録に戻します（今の記録は上書きされます）'); setTimeout(() => { delete el.dataset.armed; }, 6000); return; }
+  STORE.setItem(SAVE_KEY, pv.raw); location.reload();
 }
 function exportSave(){
   const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -4763,6 +4848,7 @@ function exportSave(){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   document.getElementById('dMsg').textContent = TT('書き出しました（ブラウザの「ダウンロード」に保存されます）');
+  save.lastExport = d.toISOString(); writeSave(); refreshTitleNote();
 }
 function importSave(file){
   const msg = document.getElementById('dMsg');
@@ -4783,10 +4869,14 @@ function openTitlePage(kind, first = false){
   document.getElementById('tBack').dataset.first = first ? '1' : '';
   document.getElementById('tPageTitle').textContent = kind === 'how' ? TT('遊び方') : kind === 'data' ? TT('記録の控え・引っ越し') : TT('エハブミさん情報・各種リンク');
   document.getElementById('tPageBody').innerHTML = kind === 'how' ? HOWTO : kind === 'data' ? dataPageHTML() : linksHTML();
+  // 初めて「はじめる」を押した時だけ、操作のしかたの前に「とりあえず始める」を出す（最後まで読まなくても始められる）
+  const quick = document.getElementById('hQuick');
+  if (quick){ if (first) quick.onclick = () => { document.getElementById('tPage').classList.remove('show'); startGame(); }; else quick.parentNode.remove(); }
   if (kind === 'data'){
     document.getElementById('dExport').onclick = ev => { ev.preventDefault(); exportSave(); };
     document.getElementById('dImport').onclick = ev => { ev.preventDefault(); document.getElementById('dFile').click(); };
     document.getElementById('dFile').onchange = ev => { if (ev.target.files[0]) importSave(ev.target.files[0]); ev.target.value = ''; };
+    document.querySelectorAll('#tPageBody [data-spare]').forEach(el => { el.onclick = ev => { ev.preventDefault(); onSpare(el.dataset.spare, el); }; });
   }
   document.getElementById('tPage').classList.add('show');
   document.getElementById('tPage').scrollTop = 0;
@@ -4795,8 +4885,28 @@ function showTitle(){
   titleEl.classList.add('show'); document.body.classList.add('attitle'); resize();
   document.getElementById('tPage').classList.remove('show');
 }
-function startGame(){ titleEl.classList.remove('show'); document.body.classList.remove('attitle'); resize(); showHome(); }
+function startGame(){ titleEl.classList.remove('show'); document.body.classList.remove('attitle'); resize(); showHome(); askPersist(); }
+// ブラウザに「この記録は消さないで」と頼む（できるブラウザだけ。断られても遊べる）。はじめるを押した時に1回だけ
+let persistAsked = false;
+function askPersist(){
+  if (persistAsked || STORE.noSave || !navigator.storage || !navigator.storage.persist) return;
+  persistAsked = true;
+  navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
+}
+// タイトルの「記録の控え・引っ越し」の下の知らせ：読めなかった記録があった時／控えをしばらく取っていない時
+function refreshTitleNote(){
+  let el = document.getElementById('tNote');
+  if (!el){ el = document.createElement('div'); el.id = 'tNote'; document.getElementById('tData').after(el); }
+  const played = save.record.win + save.record.lose + save.record.draw + Object.keys(save.fuda || {}).length > 0;
+  let t = '';
+  if (loadBroken) t = TT('前の記録を読み込めなかったので、新しい記録で始めます。元の記録は「記録の控え・引っ越し」に残してあります');
+  else if (!STORE.noSave && played && (!save.lastExport || daysSince(save.lastExport) >= 14))
+    t = save.lastExport ? TT`記録の控えを取ってから${daysSince(save.lastExport)}日たちました` : TT('記録の控え（ファイルへの書き出し）がまだです。取っておくと安心です');
+  el.textContent = t; el.className = loadBroken ? 'warn' : '';
+  el.style.display = t ? 'block' : 'none';
+}
 // 初めての人には、先に遊び方を見せる
+refreshTitleNote();
 document.getElementById('tStart').onclick = () => {
   audio();
   if (!save.seenHow){ save.seenHow = true; writeSave(); openTitlePage('how', true); return; }
