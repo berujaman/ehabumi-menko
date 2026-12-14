@@ -34,5 +34,15 @@
  {"file": "モーガン002.png", "id": "morgan_cloak", "name": "モーガン・外套", "rarity": "r", "crop": [0.5, 0.3, 0.75]},
  {"file": "未来研究室で働くアンドロイド.png", "id": "android_lab", "name": "エハブミオウガ、事務", "rarity": "sr", "crop": [0.35, 0.4, 1.0]},
  {"file": "紅翼の女神と蛇髪の怪物.png", "id": "crimson_medusa", "name": "エハブミさん対メデューサ", "rarity": "sr", "crop": [0.62, 0.5, 1.0], "kcrop": [0.78, 0.5, 1]},
+ {"file": "追加分/Geminiエハブミさん月夜水着.jpeg", "id": "ehabumi_moon_swim", "name": "エハブミさん・月夜の水面", "rarity": "r", "crop": [0.6, 0.5, 1.0], "kcrop": [0.66, 0.5, 1]},
+ {"file": "追加分/Geminiエハブミさん水着.jpeg", "id": "ehabumi_swim", "name": "エハブミさん・瑠璃色の海", "rarity": "n", "crop": [0.42, 0.5, 1.0], "kcrop": [0.42, 0.5, 1]},
+ {"file": "追加分/Geminiエハブミさん魔法少女.jpeg", "id": "ehabumi_magical_wing", "name": "エハブミさん・紅い翼の魔法少女", "rarity": "sr", "crop": [0.48, 0.45, 1.0], "kcrop": [0.48, 0.5, 1]},
+ {"file": "追加分/Geminiエハブミオウガベンチ.jpeg", "id": "ogre_bench", "name": "エハブミオウガ・ベンチで猫と", "rarity": "r", "crop": [0.58, 0.5, 1.0], "kcrop": [0.6, 0.5, 1]},
+ {"file": "追加分/museが3面図を元に描いたエハブミさん.jpg", "id": "ehabumi_muse", "name": "エハブミさん・紅い翼の戦士", "rarity": "sr", "crop": [0.5, 0.45, 0.9], "kcrop": [0.5, 0.5, 1]},
+ {"file": "追加分/エハブミさんヒーロー02.png", "id": "ehabumi_hero", "name": "エハブミさん・ヒーローの飛び蹴り", "rarity": "r", "crop": [0.6, 0.45, 1.0], "kcrop": [0.68, 0.5, 1]},
+ {"file": "追加分/エハブミちゃんヒーロー01.png", "id": "ehabumichan_hero1", "name": "エハブミちゃん・紫のヒーロー", "rarity": "n", "crop": [0.5, 0.5, 1.0], "kcrop": [0.5, 0.5, 1]},
+ {"file": "追加分/エハブミちゃんヒーロー02.png", "id": "ehabumichan_hero2", "name": "エハブミちゃん・ヒーローの戦い", "rarity": "sr", "crop": [0.55, 0.5, 1.0], "kcrop": [0.62, 0.5, 1]},
+ {"file": "追加分/エハブミオウガ重タンク.png", "id": "ogre_tank", "name": "エハブミオウガ・重タンク", "rarity": "r", "crop": [0.36, 0.45, 0.9], "kcrop": [0.3, 0.45, 0.85]},
+ {"file": "追加分/エハブミヒーロー01.png", "id": "ehabumi_heroes", "name": "エハブミさんとエハブミちゃん・ヒーロー", "rarity": "n", "crop": [0.5, 0.55, 0.8], "kcrop": [0.5, 0.5, 1]},
  {"file": "エハブミちゃんと仲間.png", "id": "ehabumichan_friends", "name": "エハブミちゃんと仲間", "rarity": "ur", "crop": [0.5, 0.5, 1.0], "how": "幻以外の写真の絵柄を全部集める"}
 ]
