@@ -19,7 +19,7 @@
  {"file": "エハブミちゃんの歌オーケストラ表紙.png", "id": "ehabumichan_sunset", "name": "エハブミちゃん・夕焼け", "rarity": "n", "crop": [0.33, 0.55, 1.0]},
  {"file": "エハブミちゃんの歌表紙.png", "id": "ehabumichan_song", "name": "エハブミちゃんの歌", "rarity": "n", "crop": [0.33, 0.55, 1.0]},
  {"file": "エハブミオウガと巨大生物アニメ.png", "id": "ogre_beast", "name": "エハブミオウガと巨大生物", "rarity": "r", "crop": [0.25, 0.35, 0.88], "kcrop": [0.72, 0.5, 1]},
- {"file": "エハブミオウガと巨大生物ゲーム.png", "id": "ogre_beast_game", "name": "エハブミオウガと巨大生物（ゲーム風）", "rarity": "n", "crop": [0.25, 0.35, 0.88], "kcrop": [0.55, 0.5, 1]},
+ {"file": "エハブミオウガと巨大生物ゲーム.png", "id": "ogre_beast_game", "name": "エハブミオウガと巨大生物（ゲーム風）", "rarity": "n", "crop": [0.47, 0.37, 0.88], "kcrop": [0.55, 0.5, 1]},
  {"file": "エハブミオウガガトリング01.png", "id": "ogre_gatling", "name": "エハブミオウガ・ガトリング", "rarity": "r", "crop": [0.4, 0.4, 1.0], "kcrop": [0.3, 0.5, 1]},
  {"file": "エハブミオウガチェーンソーgpt001.png", "id": "ogre_chainsaw", "name": "エハブミオウガ・チェーンソー", "rarity": "r", "crop": [0.3, 0.4, 0.88], "kcrop": [0.5, 0.5, 1]},
  {"file": "エハブミオウガ巨大ロボ01.png", "id": "ogre_robo1", "name": "エハブミオウガと巨大ロボ", "rarity": "r", "crop": [0.3, 0.4, 0.88], "kcrop": [0.64, 0.5, 1]},
