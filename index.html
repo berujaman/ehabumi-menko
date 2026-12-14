@@ -630,7 +630,33 @@ body.portrait #info{display:none !important}
 // 文の一覧は tools/extract_text.py で書き出せる。新しく文を足した時は tools/mark_text.py で印を付ける
 let LANG = 'ja';
 const I18N = { en: {} };
+// ---- 記録に残す文の「印」（2026-12-14）----
+// 記録（セーブ）に残す日本語の文は、文そのものと一緒に「印」も残す。印＝[見出し, 差込, …]（見出しは辞書の見出しと同じ形の元の日本語）
+// 英語版などで開いた時は、印から今の言葉で文を作り直す（TKtext）。差込の中の文（相手の名前・バイトの名前など）も、元の日本語で残す
+// 作り方：TK(() => TT`…${x}…`)。TK の中では TT が文の代わりに印を返す
+let TT_CAP = false, JA_REV = null;
+// 今の言葉の文 → 元の日本語（辞書を逆に引く。日本語の時はそのまま）
+function jaKey(v){
+  if (typeof v !== 'string' || LANG === 'ja') return v;
+  if (!JA_REV){ JA_REV = {}; for (const [k, t] of Object.entries(I18N[LANG] || {})) if (!(t in JA_REV)) JA_REV[t] = k; }
+  return JA_REV[v] ?? v;
+}
+function TK(f){
+  TT_CAP = true;
+  try { const r = f(); return Array.isArray(r) ? r : [jaKey(r)]; } finally { TT_CAP = false; }
+}
+// 印 → 今の言葉の文
+function TKtext(r){
+  if (!Array.isArray(r)) return typeof r === 'string' ? TT(r) : String(r ?? '');
+  const [k, ...v] = r, vs = v.map(TKtext);
+  const tr = LANG === 'ja' ? undefined : (I18N[LANG] || {})[k];
+  return (tr === undefined ? k : tr).replace(/\{(\d+)\}/g, (_, i) => vs[+i] ?? '');
+}
 function TT(s, ...vals){
+  if (TT_CAP){   // TK の中：印を返す
+    if (Array.isArray(s) && s.raw) return [s.reduce((a, t, i) => a + t + (i < vals.length ? '{' + i + '}' : ''), ''), ...vals.map(v => Array.isArray(v) ? v : jaKey(v))];
+    return [jaKey(s)];
+  }
   if (Array.isArray(s) && s.raw){   // TT`...` の形
     const join = mark => s.reduce((a, t, i) => a + t + (i < vals.length ? mark(i) : ''), '');
     if (LANG === 'ja') return join(i => vals[i]);
@@ -1248,17 +1274,20 @@ function genMenko(opt = {}){
   while (r > DUR[di].w){ r -= DUR[di].w; di++; }
   if (opt.strong) di = pick([0, 1, 3]);              // 強いメンコは長持ちの耐久
   const d = DUR[di];
-  const [color, label] = pick(DESIGNS);
+  const [color, label] = pick(DESIGNS), maker = pick(MAKERS);
+  // 入手の文・説明の文は、印も一緒に残す（opt.from は TK で作った印。文のままでもよい）
+  const fromK = Array.isArray(opt.from) ? opt.from : TK(() => opt.from || TT('最初から持っていた'));
+  const flavorK = TK(() => TT`${pick(WHO)}が一目見た時に、${pick(WHAT)}一品`);
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    maker: pick(MAKERS), line: 1 + Math.floor(Math.random() * 9), serial: makeSerial(opt.serialKind || (/親方/.test(opt.from || '') ? 'old' : 'normal')),
-    flavor: TT`${pick(WHO)}が一目見た時に、${pick(WHAT)}一品`,
+    maker, makerK: jaKey(maker), line: 1 + Math.floor(Math.random() * 9), serial: makeSerial(opt.serialKind || (/親方/.test(fromK[0]) ? 'old' : 'normal')),
+    flavor: TKtext(flavorK), flavorK,
     mass: +(opt.strong ? 1 + rand(0.015, 0.03) : 1 + rand(-0.03, 0.03)).toFixed(3),
     dur: di, maxT: d.t > 0 ? d.t : Math.round(rand(40, 160)), maxM: d.m > 0 ? d.m : Math.round(rand(8, 30)),
     throws: 0, matches: 0, wins: 0, born: Date.now(),
-    h: makeShape(!!opt.cpu), color, label,
+    h: makeShape(!!opt.cpu), color, label, labelK: jaKey(label),
     skill: (opt.strong || Math.random() < 0.15) ? pick(SKILLS_NORMAL).id : null,
-    from: opt.from || TT('最初から持っていた')
+    from: TKtext(fromK), fromK
   };
 }
 // 製造番号：西暦4桁＋月日＋T＋時（01〜24）。例 19900426T21
@@ -1286,7 +1315,15 @@ function makeSerial(kind = 'normal'){
 }
 // 入手のしかたから、製造番号の種類を決める
 const serialKind = m => m.rarity === 'rainbow' ? 'rainbow' : /親方/.test(m.from || '') ? 'old' : 'normal';
-const menkoName = m => isSq(m) ? TT`「${m.kana}」の札` : m.fused ? TT`合体品 No.${m.serial}` : TT`${m.maker} 第${m.line}ライン No.${m.serial}`;
+const menkoName = m => isSq(m) ? TT`「${m.kana}」の札` : m.fused ? TT`合体品 No.${m.serial}` : TT`${makerText(m)} 第${m.line}ライン No.${m.serial}`;
+// 記録に残った文を、今の言葉で出す（印が無い古い記録は、文のまま）
+const makerText = m => m.makerK != null ? TKtext(m.makerK) : (m.maker || '');
+const flavorText = m => m.flavorK ? TKtext(m.flavorK) : (m.flavor || '');
+const fromText = m => m.fromK ? TKtext(m.fromK) : (m.from || '');
+const lostToText = m => m.lostToK != null ? TKtext(m.lostToK) : (m.lostTo || '');
+// 文と印を一緒に入れる：setFrom(m, 印)／{ ...textRec('flavor', 印) }
+function textRec(name, k){ return { [name]: TKtext(k), [name + 'K']: k }; }
+function setFrom(m, k){ Object.assign(m, textRec('from', k)); }
 const hasSkill = (m, id) => m.skill === id || m.skill2 === id;
 // メンコの格（★1〜3）：スキル・重さ・耐久から決める。勝負でどれを出すかの目安
 function menkoValue(m){ return (m.skill ? 2 : 0) + (m.skill2 ? 1 : 0) + (m.fused ? 1 : 0) + (m.mass - 0.97) * 30 + m.maxT / 75; }
@@ -1296,7 +1333,7 @@ const stars = m => { const v = menkoValue(m); return v < 2.2 ? '★' : v < 3.4 ?
 let save;
 function freshSave(){
   const stock = []; for (let i = 0; i < 7; i++) stock.push(genMenko());
-  return { wallet: 0, stock, regular: stock.slice(0, 5).map(m => m.id), current: 0, retired: [], lost: [], record: { win: 0, lose: 0, draw: 0 }, serialV: 2, hall: [], moneyV: 2, rareArtV: 1 };
+  return { wallet: 0, stock, regular: stock.slice(0, 5).map(m => m.id), current: 0, retired: [], lost: [], record: { win: 0, lose: 0, draw: 0 }, serialV: 2, hall: [], moneyV: 2, rareArtV: 1, textV: 1 };   // textV：文の印（新しい記録は最初から付いている）
 }
 // 記録の控え（2026-12-14）：読めなかった記録と、版が変わる前の記録を、別の名前で1つずつ残す（中身は { date, ver, raw }）
 const BROKEN_KEY = SAVE_KEY + '_broken', PREV_KEY = SAVE_KEY + '_prev';
@@ -1786,8 +1823,8 @@ function cardHTML(m, extra = '', noTree = false){
   return TT`<div>${disc}${mark}<span class="nm">${menkoName(m)}</span>${gen}</div>
     <div class="us">重さ ${m.mass.toFixed(3)}　耐久：${d.label}</div>
     <div class="us"><span class="star">${stars(m)}</span>　投げた回数 ${m.throws}　試合 ${m.matches}（勝ち ${m.wins || 0}）</div>
-    <div class="fl">${m.flavor}</div>
-    <div class="fl" style="color:#a99">入手：${m.from || ''}</div>
+    <div class="fl">${flavorText(m)}</div>
+    <div class="fl" style="color:#a99">入手：${fromText(m)}</div>
     ${sks.length ? TT`<div class="sk">気のせいだとは思うが：${sks.map(n => TT`【${n}】`).join('')}</div>` : ''}${extra}${tree}`;
 }
 function renderBook(){
@@ -1844,7 +1881,7 @@ function renderBook(){
   if (!save.lost.length) lost.innerHTML = TT('<div style="opacity:.6">まだありません</div>');
   save.lost.slice().reverse().forEach(m => {
     const el = document.createElement('div'); el.className = 'card retired';
-    el.innerHTML = cardHTML(m, TT`<div class="us" style="color:#aaa">${m.lostAt} ${m.lostTo}に取られた</div>`);
+    el.innerHTML = cardHTML(m, TT`<div class="us" style="color:#aaa">${m.lostAt} ${lostToText(m)}に取られた</div>`);
     addBragButton(el, m);
     lost.appendChild(el);
   });
@@ -2197,7 +2234,7 @@ function takeMine(m){ removeFromMine(m); match.cpuHolds.push(m); }              
 function getBack(m){ match.cpuHolds = match.cpuHolds.filter(x => x !== m); save.stock.push(m); }   // 取り返す
 function takeCpu(c){                                                                      // 相手のメンコをもらう
   match.opp.roster = match.opp.roster.filter(x => x !== c);
-  c.from = TT`${match.opp.name}との勝負で取った（${today()}）`; c.throws = c.throws || 0;
+  setFrom(c, TK(() => TT`${match.opp.name}との勝負で取った（${today()}）`)); c.throws = c.throws || 0;
   save.stock.push(c); match.meHolds.push(c);
   return unlockArtOf(c, []);   // 絵の入ったメンコ（ボスのメンコ）の絵が画像帳に無ければ加える。知らせの文を返す
 }
@@ -2279,7 +2316,7 @@ function endMatchAll(res, text){
   if (match.sq) return endSqMatch(res, text);
   clearTable(); phase = 'matchEnd';
   // 相手の手元に残った自分のメンコは、そのまま取られる
-  for (const m of match.cpuHolds) save.lost.push(Object.assign({}, m, { lostAt: today(), lostTo: match.opp.name }));
+  for (const m of match.cpuHolds) save.lost.push(Object.assign({}, m, { lostAt: today(), lostTo: match.opp.name, lostToK: jaKey(match.opp.name) }));
   const lostNow = match.cpuHolds.slice(); match.cpuHolds = [];
   const prize = Math.round((match.boss ? BOSS_PRIZE : PRIZE)[res] * (match.oume ? SKILL_POWER.oume.money : 1));
   save.wallet += prize;
@@ -3268,7 +3305,7 @@ function doJob(j, slot = 'baitoOffer'){
   const lines = [TT`【${j.title}】`, pick(JOB_END), TT`報酬 +${yen(pay)}`];
   const sections = [];
   if (Math.random() < 0.12){
-    const m = genMenko({ from: TT`バイト先の親方にもらった（${j.title}）` });
+    const m = genMenko({ from: TK(() => TT`バイト先の親方にもらった（${j.title}）`) });
     if (Math.random() < 0.3) m.skill = pick(SKILLS_NORMAL).id;
     save.stock.push(m); fillRegular();
     lines.push(pick(OYAKATA_GIFT));
@@ -3462,7 +3499,7 @@ const PRACTICE_N = 5;
 function startPractice(){
   leaveHome(); clearTable();
   setTable();
-  const test = genMenko({ from: TT('印刷所の新作（試し打ち用）') });
+  const test = genMenko({ from: TK(() => TT('印刷所の新作（試し打ち用）')) });
   match = { practice: { n: 0, hits: 0 }, table: tableShape, who: OYAKATA, opp: { name: OYAKATA.name, roster: [] }, score: { me: 0, cpu: 0 }, bout: 1, turn: 'me', round: 1,
     myM: test, cpuM: null, cpuHolds: [], meHolds: [] };
   showOpp(OYAKATA); setTimeout(() => oppSay('greet'), 400);
@@ -3562,7 +3599,7 @@ function endSqMatch(res, text){
   { const bn = []; baitoTick(bn); if (bn.length) text += '\n\n' + bn.join('\n'); updateBaitoButton(); }
   // 勝つと、限定スキルを持つ丸メンコがもらえる
   if (res === 'win'){
-    const m = genMenko({ from: TT`四角メンコ勝負で${match.opp.name}に勝ってもらった（${today()}）` });
+    const m = genMenko({ from: TK(() => TT`四角メンコ勝負で${match.opp.name}に勝ってもらった（${today()}）`) });
     m.skill = pick(SKILLS_LIMITED).id; m.skill2 = null;
     save.stock.push(m); fillRegular();
     text += TT`\n\nごほうびに、限定スキル【${skillName(m.skill)}】を持つ丸メンコをもらった（メンコ帳のストックへ）`;
@@ -3675,7 +3712,7 @@ document.getElementById('bGallery').onclick = () => openGallery();
 // ===== 合成：引退したメンコ3枚から、合体品を1枚作る =====
 const FUSE_WORDS = [TT('これは…重い'), TT('三倍うるさそうだ'), TT('見なかったことにしよう'), TT('家宝にする'), TT('腕を大事にしろよ'), TT('昔の自分を思い出した')];
 function menkoSnapshot(m){
-  return { id: m.id, maker: m.maker, line: m.line, serial: m.serial, label: m.label, color: m.color, art: m.art || null, mass: m.mass,
+  return { id: m.id, maker: m.maker, makerK: m.makerK, labelK: m.labelK, flavorK: m.flavorK, fromK: m.fromK, line: m.line, serial: m.serial, label: m.label, color: m.color, art: m.art || null, mass: m.mass,
     dur: m.dur, maxT: m.maxT, maxM: m.maxM, throws: m.throws, matches: m.matches, wins: m.wins || 0, skill: m.skill || null, skill2: m.skill2 || null,
     flavor: m.flavor, from: m.from, fused: !!m.fused, parentIds: m.parentIds || (m.parents ? m.parents.map(p => p.id) : null),
     usedFor: m.usedFor || null, usedForId: m.usedForId || null, born: m.born || 0 };
@@ -3707,12 +3744,12 @@ function fuseMenko(mats){
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     maker: TT('合体品'), line: 0, serial: fusionSerial(),
-    flavor: TT`${mats.map(m => m.maker).join(TT('・'))}の三枚が一つになった。${pick(WHO)}は「${pick(FUSE_WORDS)}」と言った一品`,
+    ...textRec('flavor', TK(() => TT`${[mats.map((_, i) => '{' + i + '}').join(TT('・')), ...mats.map(m => m.makerK ?? m.maker)]}の三枚が一つになった。${pick(WHO)}は「${pick(FUSE_WORDS)}」と言った一品`)),
     mass: +(avg + rand(-0.008, 0.008)).toFixed(3),
     dur: DUR_FUSED, maxT: d.t, maxM: d.m, throws: 0, matches: 0, wins: 0,
     h: makeShape(false), color: base.color, label: base.label, art: base.art || null,
     skill: s1, skill2: s2, fused: true,
-    from: TT`3枚を合成して作った（${today()}）`, born: Date.now(),
+    ...textRec('from', TK(() => TT`3枚を合成して作った（${today()}）`)), born: Date.now(),
     parentIds: mats.map(m => m.id)
   };
 }
@@ -3849,7 +3886,7 @@ function menkoWhere(m){
   if (save.stock.includes(m)) return save.regular.includes(m.id) ? TT('レギュラー') : TT('ストック');
   if (save.hall.includes(m)) return TT('殿堂入り');
   if (save.retired.includes(m)) return TT('引退');
-  if (save.lost.includes(m)) return TT`${m.lostTo || TT('相手')}に取られた`;
+  if (save.lost.includes(m)) return TT`${lostToText(m) || TT('相手')}に取られた`;
   if ((save.disposed || []).includes(m)) return TT`処分した（${m.disposedAt || ''}）`;
   return TT('記録のみ');
 }
@@ -3989,9 +4026,9 @@ function bragCanvas(m){
   } else {
     g.fillStyle = '#ffd77a'; fitText(g, TT('このメンコのこと'), 520, 64, 640, 28, 'bold');
     g.fillStyle = '#efe2c4'; g.font = `24px ${BRAG_FONT}`;
-    g.fillText(TT`${m.maker} 第${m.line}ライン`, 520, 140); g.fillText(TT`製造番号 No.${m.serial}`, 520, 180);
-    g.font = `21px ${BRAG_FONT}`; wrapText(g, m.flavor || '', 520, 240, 630, 32, 4);
-    g.fillStyle = '#c9ad7a'; g.font = `18px ${BRAG_FONT}`; wrapText(g, TT`入手：${m.from || ''}`, 520, 400, 630, 28, 2);
+    g.fillText(TT`${makerText(m)} 第${m.line}ライン`, 520, 140); g.fillText(TT`製造番号 No.${m.serial}`, 520, 180);
+    g.font = `21px ${BRAG_FONT}`; wrapText(g, flavorText(m), 520, 240, 630, 32, 4);
+    g.fillStyle = '#c9ad7a'; g.font = `18px ${BRAG_FONT}`; wrapText(g, TT`入手：${fromText(m)}`, 520, 400, 630, 28, 2);
     const child = m.usedForId && famGet(m.usedForId);
     if (child){ g.fillStyle = '#e2b8ff'; g.font = `20px ${BRAG_FONT}`; wrapText(g, TT`のちに「${menkoName(child)}」の親になった`, 520, 480, 630, 30, 2); }
   }
@@ -4002,7 +4039,7 @@ function bragCanvas(m){
 function bragText(m){
   const gen = menkoGen(m), anc = ancestorCount(m);
   return TT`『${GAME_TITLE}』自慢のメンコ\n「${menkoName(m)}」${stars(m)}` + (m.fused ? TT`\n${gen}代目の合体品（ご先祖 ${anc}枚）` : '') +
-    TT`\n${m.matches}試合 ${m.wins || 0}勝 #エハブミ面子勝負 #完全空気エハブミさん`;
+    TT`\n${m.matches}試合 ${m.wins || 0}勝\n${GAME_URL} #エハブミ面子勝負 #完全空気エハブミさん`;   // ゲームのURLも入れる（2026-12-14）
 }
 function openBrag(id, onBack){
   const m = famGet(id); if (!m) return;
@@ -4054,7 +4091,7 @@ function drawKuji(free){
 const OBACHAN = [TT('「毎度」'), TT('「また来な」'), TT('「それ、当たりかもね」'), TT('「メンコばっかりやってないで、宿題もしな」'), TT('「お釣りはないよ」'), TT('「昔はね、一枚五円だったんだよ」')];
 function shopPickPrice(m){ return Math.round((4000 + menkoValue(m) * 1750) / 500) * 500; }   // 半額にした（500円単位）
 function refreshShopPick(){
-  const m = genMenko({ strong: Math.random() < 0.4, from: TT('駄菓子屋で買った（掘り出し物）') });
+  const m = genMenko({ strong: Math.random() < 0.4, from: TK(() => TT('駄菓子屋で買った（掘り出し物）')) });
   save.shopPick = m;
 }
 function ensureShopSave(){ if (save.shopPick === undefined) refreshShopPick(); save.kujiDup = save.kujiDup || 0; save.kujiFree = save.kujiFree || 0; }
@@ -4077,9 +4114,9 @@ function openShop(msg = '', pic = null){
   const text = (msg ? msg + '\n\n' : '') + TT`所持金 ${yen(save.wallet)}\n買ったメンコはストックに入ります（メンコ帳でレギュラーと入れ替えられます）`;
   const goods = [
     { html: SHOP_ICO.bag + TT`<div class="nm">袋入りメンコ</div><div class="us">${yen(SHOP.bag)}</div><div class="fl">中身は開けるまで分からない。たまにスキル付き</div>`,
-      button: TT('買う'), onClick: () => buy(SHOP.bag, () => { const m = genMenko({ from: TT('駄菓子屋で買った（袋入り）') }); addBought(m); return { msg: TT`「${menkoName(m)}」が出た${m.skill ? TT('（スキル付き！）') : ''}`, pic: { src: menkoPic(m), cap: menkoName(m) } }; }) },
+      button: TT('買う'), onClick: () => buy(SHOP.bag, () => { const m = genMenko({ from: TK(() => TT('駄菓子屋で買った（袋入り）')) }); addBought(m); return { msg: TT`「${menkoName(m)}」が出た${m.skill ? TT('（スキル付き！）') : ''}`, pic: { src: menkoPic(m), cap: menkoName(m) } }; }) },
     { html: SHOP_ICO.special + TT`<div class="nm">特上メンコ</div><div class="us">${yen(SHOP.special)}</div><div class="fl">少し重く、長持ちする。必ずスキル付き</div>`,
-      button: TT('買う'), onClick: () => buy(SHOP.special, () => { const m = genMenko({ strong: true, from: TT('駄菓子屋で買った（特上）') }); addBought(m); return { msg: TT`「${menkoName(m)}」を買った`, pic: { src: menkoPic(m), cap: menkoName(m) } }; }) },
+      button: TT('買う'), onClick: () => buy(SHOP.special, () => { const m = genMenko({ strong: true, from: TK(() => TT('駄菓子屋で買った（特上）')) }); addBought(m); return { msg: TT`「${menkoName(m)}」を買った`, pic: { src: menkoPic(m), cap: menkoName(m) } }; }) },
     { html: SHOP_ICO.kuji + TT`<div class="nm">絵柄くじ</div><div class="us">1回 ${yen(SHOP.kuji)}${save.kujiFree ? TT`　<b style="color:#ffd77a">サービス券 ${save.kujiFree}枚</b>` : ''}</div><div class="fl">画像が1枚当たる（ノーマル70・レア25・激レア5）。持っている画像が出たら${yen(SHOP.kujiBack)}戻る。持っている画像が${KUJI_DUP_SERVICE}回出ると、おばあちゃんが1回サービスしてくれる（今 ${save.kujiDup}／${KUJI_DUP_SERVICE}回）</div>`,
       button: save.kujiFree ? TT('サービスで引く（無料）') : TT('引く'), onClick: () => {
         const free = save.kujiFree > 0;
@@ -4746,7 +4783,7 @@ function ogreRetreat(lines = []){
   for (const m of match.cpuHolds) save.stock.push(m);   // 取られていた自分のメンコは、取り返して引き返す
   match.cpuHolds = []; match.ogreFirst = false;
   bs.ogreRetreat = today();
-  const m = genMenko({ from: TT`エハブミオウガから引き返した時に仲間になった（${today()}）` });
+  const m = genMenko({ from: TK(() => TT`エハブミオウガから引き返した時に仲間になった（${today()}）`) });
   m.skill = 'ego'; m.skill2 = null;
   const artNote = giveMenkoArt(m, [], BOSS_ART.ogre);
   save.stock.push(m); fillRegular(); writeSave();
@@ -4799,7 +4836,7 @@ function openOppBook(back){
 // 勝負を途中でやめる：負けを1つ数え、相手の手元にある自分のメンコは取られたまま。お金はなし
 function quitMatch(){
   if (!match) return showHome();
-  for (const m of match.cpuHolds) save.lost.push(Object.assign({}, m, { lostAt: today(), lostTo: match.opp.name }));
+  for (const m of match.cpuHolds) save.lost.push(Object.assign({}, m, { lostAt: today(), lostTo: match.opp.name, lostToK: jaKey(match.opp.name) }));
   match.cpuHolds = [];
   if (match.sq){ save.sqRecord = save.sqRecord || { win: 0, lose: 0, draw: 0 }; save.sqRecord.lose++; } else if (!match.boss) save.record.lose++;
   addOppRec(match.who, match.sq ? 'sq' : match.boss ? 'boss' : 'match', 'lose');
@@ -4807,12 +4844,42 @@ function quitMatch(){
   showHome();
 }
 
-ensureBaitoSave(); if (rareArtFix()) writeSave(); updateBaitoButton();
+// 今までの記録の文に、印を付け足す（1回だけ。2026-12-14。それまでの記録は日本語だけなので、文から見出しと差込を読み取る）
+function textFix(){
+  if (save.textV) return false;
+  const pats = [TK(() => TT`${0}との勝負で取った（${1}）`), TK(() => TT`バイト先の親方にもらった（${0}）`), TK(() => TT`四角メンコ勝負で${0}に勝ってもらった（${1}）`),
+    TK(() => TT`3枚を合成して作った（${0}）`), TK(() => TT`エハブミオウガから引き返した時に仲間になった（${0}）`),
+    TK(() => TT`${0}が一目見た時に、${1}一品`), TK(() => TT`${0}の三枚が一つになった。${1}は「${2}」と言った一品`)]
+    .map(r => [r[0], new RegExp('^' + r[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{\d+\\\}/g, '(.+?)') + '$')]);
+  const sep = TK(() => TT('・'))[0];
+  const read = t => {
+    for (const [k, re] of pats){
+      const g = re.exec(t); if (!g) continue;
+      const v = g.slice(1);
+      // 合体品の説明の、元の3社の名前（「A・B・C」）は、1社ずつの印にする
+      if (k === pats[pats.length - 1][0] && v[0].includes(sep)){ const ms = v[0].split(sep); v[0] = [ms.map((_, i) => '{' + i + '}').join(sep), ...ms]; }
+      return [k, ...v];
+    }
+    return [t];
+  };
+  const all = [...save.stock, ...(save.retired || []), ...(save.hall || []), ...(save.lost || []), ...(save.disposed || []), ...Object.values(save.family || {})];
+  for (const m of all){
+    if (!m || isSq(m)) continue;
+    if (m.maker && m.makerK == null) m.makerK = jaKey(m.maker);
+    if (m.label && m.labelK == null) m.labelK = jaKey(m.label);
+    if (m.flavor && !m.flavorK) m.flavorK = read(m.flavor);
+    if (m.from && !m.fromK) m.fromK = read(m.from);
+    if (m.lostTo && m.lostToK == null) m.lostToK = jaKey(m.lostTo);
+  }
+  save.textV = 1;
+  return true;
+}
+ensureBaitoSave(); if (textFix() | rareArtFix()) writeSave(); updateBaitoButton();
 // ===== タイトル画面・遊び方・リンク =====
 // リンクはここだけ直せば、全部に反映される
 const GAME_TITLE = TT('エハブミ面子勝負＋かるた～menko+karuta～');
 const GAME_VERSION = '2026-12-14';   // 配布する時の版＝制作日（直して配り直す時に日付を変える）
-const GAME_VER_NO = '1.42';           // バージョン番号（配り直す時に上げる）。1.0＝2026-12-10、1.1＝2026-12-12、1.2・1.3＝2026-12-13（1.3はXでつぶやく文に公開ページのURL）、1.4＝2026-12-14（希少な丸メンコに絵・札のあいうえお順・四角の相手の調整とボス・かるたの札46枚）、1.41＝2026-12-14（記録の控え：読めなかった記録・前の版の記録を残す、消されにくくする、控えのすすめ／最初の遊び方に「とりあえず始める」／かるたの前の相手紹介）、1.42＝2026-12-14（割のいいバイトは3回で必ず・ボス戦のあとに印刷のバイト・印刷屋・駄菓子屋とバイトの見た目・オウガとゲーム風の巨大生物の切り抜き）。これからは小刻みに 1.42・1.43…と上げる
+const GAME_VER_NO = '1.43';           // バージョン番号（配り直す時に上げる）。1.0＝2026-12-10、1.1＝2026-12-12、1.2・1.3＝2026-12-13（1.3はXでつぶやく文に公開ページのURL）、1.4＝2026-12-14（希少な丸メンコに絵・札のあいうえお順・四角の相手の調整とボス・かるたの札46枚）、1.41＝2026-12-14（記録の控え：読めなかった記録・前の版の記録を残す、消されにくくする、控えのすすめ／最初の遊び方に「とりあえず始める」／かるたの前の相手紹介）、1.42＝2026-12-14（割のいいバイトは3回で必ず・ボス戦のあとに印刷のバイト・印刷屋・駄菓子屋とバイトの見た目・オウガとゲーム風の巨大生物の切り抜き）、1.43＝2026-12-14（記録のメンコの文に印を付けて英語版でも作り直せるように・自慢する文にゲームのURL）。これからは小刻みに 1.42・1.43…と上げる
 const GAME_START = '2026-12-10';     // 制作を始めた日（変えない）
 // 版が変わって初めて開いた時：前の版で保存していた記録を、そのまま控えに残す（直しで何かあっても戻せるように）
 if (save.verNo !== GAME_VER_NO){
